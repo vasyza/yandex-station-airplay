@@ -4,9 +4,9 @@ package handlers
 import (
 	"context"
 	"fmt"
-	"github.com/skrashevich/station-airplay/audio"
-	"github.com/skrashevich/station-airplay/globals"
-	"github.com/skrashevich/station-airplay/rtsp"
+	"github.com/vasyza/yandex-station-airplay/audio"
+	"github.com/vasyza/yandex-station-airplay/globals"
+	"github.com/vasyza/yandex-station-airplay/rtsp"
 	"howett.net/plist"
 	"net"
 )

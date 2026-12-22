@@ -4,7 +4,7 @@ import (
 	"net"
 	"testing"
 
-	"github.com/skrashevich/station-airplay/rtsp"
+	"github.com/vasyza/yandex-station-airplay/rtsp"
 	"howett.net/plist"
 )
 

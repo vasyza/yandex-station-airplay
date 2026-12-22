@@ -5,7 +5,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/skrashevich/station-airplay/rtsp"
+	"github.com/vasyza/yandex-station-airplay/rtsp"
 )
 
 func realtimeFlushTimestamp(value string) (uint32, bool, error) {

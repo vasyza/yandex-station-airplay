@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/skrashevich/station-airplay/rtsp"
+	"github.com/vasyza/yandex-station-airplay/rtsp"
 )
 
 const acknowledgment = "RTSP/1.0 200 OK\r\nContent-Length: 0\r\n\r\n"

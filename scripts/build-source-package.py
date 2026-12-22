@@ -70,8 +70,8 @@ def build(output=None, version="dev"):
 ```sh
 GOTOOLCHAIN=local GOPROXY=off GOSUMDB=off CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -mod=vendor -trimpath -ldflags '-s -w -X main.version={version}' -o station-airplay-arm64 ./cmd/station-airplay
 GOTOOLCHAIN=local GOPROXY=off GOSUMDB=off CGO_ENABLED=0 GOOS=linux GOARCH=arm GOARM=7 go build -mod=vendor -trimpath -ldflags '-s -w -X main.version={version}' -o station-airplay-armv7 ./cmd/station-airplay
-GOTOOLCHAIN=local GOPROXY=off GOSUMDB=off CGO_ENABLED=0 GOFLAGS=-mod=vendor go run github.com/skrashevich/station-airplay/cmd/station-pcm-package -arch arm64 -binary station-airplay-arm64
-GOTOOLCHAIN=local GOPROXY=off GOSUMDB=off CGO_ENABLED=0 GOFLAGS=-mod=vendor go run github.com/skrashevich/station-airplay/cmd/station-pcm-package -arch armv7 -binary station-airplay-armv7
+GOTOOLCHAIN=local GOPROXY=off GOSUMDB=off CGO_ENABLED=0 GOFLAGS=-mod=vendor go run github.com/vasyza/yandex-station-airplay/cmd/station-pcm-package -arch arm64 -binary station-airplay-arm64
+GOTOOLCHAIN=local GOPROXY=off GOSUMDB=off CGO_ENABLED=0 GOFLAGS=-mod=vendor go run github.com/vasyza/yandex-station-airplay/cmd/station-pcm-package -arch armv7 -binary station-airplay-armv7
 ```
 
 Сам инструментарий Go доступен на https://go.dev/dl/ и в архив не входит.

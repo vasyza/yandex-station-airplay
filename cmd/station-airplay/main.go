@@ -11,8 +11,8 @@ import (
 	"syscall"
 	"time"
 
-	airplay "github.com/skrashevich/station-airplay"
-	"github.com/skrashevich/station-airplay/internal/aliceipc"
+	airplay "github.com/vasyza/yandex-station-airplay"
+	"github.com/vasyza/yandex-station-airplay/internal/aliceipc"
 )
 
 var version = "dev"

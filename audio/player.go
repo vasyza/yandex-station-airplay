@@ -4,8 +4,8 @@ package audio
 import (
 	"context"
 	"fmt"
-	"github.com/skrashevich/station-airplay/codec"
-	"github.com/skrashevich/station-airplay/ptp"
+	"github.com/vasyza/yandex-station-airplay/codec"
+	"github.com/vasyza/yandex-station-airplay/ptp"
 	"log"
 	"math"
 	"net"

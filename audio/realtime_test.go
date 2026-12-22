@@ -12,8 +12,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/skrashevich/station-airplay/codec"
-	"github.com/skrashevich/station-airplay/ptp"
+	"github.com/vasyza/yandex-station-airplay/codec"
+	"github.com/vasyza/yandex-station-airplay/ptp"
 	"golang.org/x/crypto/chacha20poly1305"
 )
 

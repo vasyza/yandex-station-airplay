@@ -12,14 +12,14 @@ import (
 	"time"
 
 	"github.com/grandcat/zeroconf"
-	"github.com/skrashevich/station-airplay/audio"
-	"github.com/skrashevich/station-airplay/codec"
-	"github.com/skrashevich/station-airplay/config"
-	"github.com/skrashevich/station-airplay/handlers"
-	"github.com/skrashevich/station-airplay/homekit"
-	"github.com/skrashevich/station-airplay/internal/pcmbundle"
-	"github.com/skrashevich/station-airplay/ptp"
-	"github.com/skrashevich/station-airplay/rtsp"
+	"github.com/vasyza/yandex-station-airplay/audio"
+	"github.com/vasyza/yandex-station-airplay/codec"
+	"github.com/vasyza/yandex-station-airplay/config"
+	"github.com/vasyza/yandex-station-airplay/handlers"
+	"github.com/vasyza/yandex-station-airplay/homekit"
+	"github.com/vasyza/yandex-station-airplay/internal/pcmbundle"
+	"github.com/vasyza/yandex-station-airplay/ptp"
+	"github.com/vasyza/yandex-station-airplay/rtsp"
 )
 
 // CheckResult describes prerequisites without opening listeners or identity files.

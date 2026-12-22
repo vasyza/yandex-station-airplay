@@ -7,9 +7,9 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/skrashevich/station-airplay/audio"
-	"github.com/skrashevich/station-airplay/codec"
-	"github.com/skrashevich/station-airplay/ptp"
+	"github.com/vasyza/yandex-station-airplay/audio"
+	"github.com/vasyza/yandex-station-airplay/codec"
+	"github.com/vasyza/yandex-station-airplay/ptp"
 )
 
 func retainedSenderFixture(t *testing.T) (*protocolService, *audio.Server, *[]string) {

@@ -7,8 +7,8 @@ import (
 	"github.com/brutella/hc/hap"
 	"github.com/brutella/hc/hap/pair"
 	"github.com/brutella/hc/util"
-	"github.com/skrashevich/station-airplay/homekit"
-	"github.com/skrashevich/station-airplay/rtsp"
+	"github.com/vasyza/yandex-station-airplay/homekit"
+	"github.com/vasyza/yandex-station-airplay/rtsp"
 	"howett.net/plist"
 	"strings"
 )

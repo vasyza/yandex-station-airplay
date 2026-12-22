@@ -10,7 +10,7 @@ import (
 	"os/exec"
 	"path/filepath"
 
-	"github.com/skrashevich/station-airplay/internal/pcmbundle"
+	"github.com/vasyza/yandex-station-airplay/internal/pcmbundle"
 )
 
 type Options struct {
@@ -99,7 +99,7 @@ func Build(ctx context.Context, options Options) error {
 			if arch == "arm64" {
 				arguments = append(arguments, "-buildmode=pie")
 			}
-			arguments = append(arguments, "-o", path, "github.com/skrashevich/station-airplay/cmd/station-pcm")
+			arguments = append(arguments, "-o", path, "github.com/vasyza/yandex-station-airplay/cmd/station-pcm")
 			command := exec.CommandContext(ctx, "go", arguments...)
 			command.Env = append(os.Environ(), "CGO_ENABLED=0", "GOOS=linux", "GOARCH="+goarch, "GOARM=7")
 			command.Stdout, command.Stderr = os.Stderr, os.Stderr

@@ -4,7 +4,7 @@ package homekit
 import (
 	"encoding/hex"
 	"fmt"
-	"github.com/skrashevich/station-airplay/globals"
+	"github.com/vasyza/yandex-station-airplay/globals"
 	"reflect"
 	"strings"
 

@@ -1,6 +1,6 @@
 package stationairplay
 
-import "github.com/skrashevich/station-airplay/globals"
+import "github.com/vasyza/yandex-station-airplay/globals"
 
 func airplayDevice() globals.Features {
 	f := globals.NewFeatures()

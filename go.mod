@@ -1,4 +1,4 @@
-module github.com/skrashevich/station-airplay
+module github.com/vasyza/yandex-station-airplay
 
 go 1.26.0
 

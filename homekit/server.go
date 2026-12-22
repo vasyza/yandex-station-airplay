@@ -4,7 +4,7 @@ package homekit
 import (
 	"github.com/brutella/hc/db"
 	"github.com/brutella/hc/hap"
-	"github.com/skrashevich/station-airplay/event"
+	"github.com/vasyza/yandex-station-airplay/event"
 	"path/filepath"
 )
 

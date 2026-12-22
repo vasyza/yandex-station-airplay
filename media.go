@@ -3,7 +3,7 @@ package stationairplay
 import (
 	"context"
 	"fmt"
-	"github.com/skrashevich/station-airplay/audio"
+	"github.com/vasyza/yandex-station-airplay/audio"
 	"math"
 )
 

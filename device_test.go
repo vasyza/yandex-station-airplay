@@ -3,7 +3,7 @@ package stationairplay
 import (
 	"testing"
 
-	"github.com/skrashevich/station-airplay/globals"
+	"github.com/vasyza/yandex-station-airplay/globals"
 )
 
 func TestAdvertisedAudioMatchesBothImplementedTransports(t *testing.T) {

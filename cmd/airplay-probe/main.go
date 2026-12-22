@@ -3,7 +3,7 @@ package main
 import (
 	"context"
 	"flag"
-	"github.com/skrashevich/station-airplay/internal/probe"
+	"github.com/vasyza/yandex-station-airplay/internal/probe"
 	"log"
 )
 

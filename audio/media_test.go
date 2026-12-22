@@ -4,7 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/binary"
-	"github.com/skrashevich/station-airplay/codec"
+	"github.com/vasyza/yandex-station-airplay/codec"
 	"golang.org/x/crypto/chacha20poly1305"
 	"os"
 	"testing"

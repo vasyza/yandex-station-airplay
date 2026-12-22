@@ -5,7 +5,7 @@ import (
 	"context"
 	"encoding/binary"
 	"fmt"
-	"github.com/skrashevich/station-airplay/codec"
+	"github.com/vasyza/yandex-station-airplay/codec"
 	"io"
 	"math"
 	"net"

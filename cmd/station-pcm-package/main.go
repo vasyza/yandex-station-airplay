@@ -7,7 +7,7 @@ import (
 	"fmt"
 	"os"
 
-	"github.com/skrashevich/station-airplay/internal/pcmpackage"
+	"github.com/vasyza/yandex-station-airplay/internal/pcmpackage"
 )
 
 func main() {

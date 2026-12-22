@@ -12,7 +12,7 @@ import (
 	"os/signal"
 	"syscall"
 
-	"github.com/skrashevich/station-airplay/internal/pcm"
+	"github.com/vasyza/yandex-station-airplay/internal/pcm"
 )
 
 func main() {

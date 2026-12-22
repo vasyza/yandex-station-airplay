@@ -1,11 +1,20 @@
-# Station AirPlay
+# Yandex Station AirPlay
 
-Самая быстрая реализация AirPlay 2 для Яндекс Станций, не требующая изменений
-конфигурации станции. Автономный приёмник на Go также используется как встроенный
-AirPlay-приёмник в [quasar-bridge](https://github.com/skrashevich/quasar-bridge).
+Независимое развитие [skrashevich/station-airplay](https://github.com/skrashevich/station-airplay) — автономный AirPlay 2 приёмник на Go для Яндекс Станций (Linux и Android ARM64) с упором на стабильное realtime-воспроизведение, низкую задержку управления и полноценную интеграцию с Android-станциями (включая Яндекс Станцию Макс с Zigbee `YNDX-00052`).
+
 Основа протокола: [ibiscum/goplay2](https://github.com/ibiscum/goplay2), коммит `91a0a06`.
 Декодирование AAC: [skrashevich/go-aac](https://github.com/skrashevich/go-aac).
 Декодирование ALAC: [mycophonic/saprobe-alac](https://github.com/mycophonic/saprobe-alac).
+
+## Ключевые улучшения этого репозитория
+
+- **Стабильное realtime-воспроизведение (ALAC/UDP без заиканий):** исправлен сброс живых кадров в `audio/realtime.go` при периодической синхронизации `0xd7`, добавлен фильтр скачков задержки PTP (`ptp/server.go`), уменьшен буфер канала PCM (`F_SETPIPE_SZ` 8 КБ) и очередь OpenSL ES (`slBuffers = 4`, без предупреждений Android 9 `AudioTrack`).
+- **Режим низкой задержки (`-realtime-buffer`):** опциональный буфер (например, `-realtime-buffer 200ms`) снижает задержку Play/Pause/перемотки в realtime AirPlay 2 с ~2–3 с до ~0.4–0.6 с.
+- **Двусторонняя аппаратная громкость Android (`-android-volume`):** синхронизация громкости AirPlay с системным `STREAM_MUSIC` через Android `AudioService` (регулятор громкости на Mac/iPhone, кольцо на колонке и голосовые команды Алисы «тише/громче» синхронизированы в обе стороны).
+- **Голосовое управление и арбитраж с Алисой на Android (`-alice-logcat`):** отслеживание команд Алисы в `quark-native` (`logcat`) без логирования распознанной речи (быстрые команды и wake-word: «стоп», «пауза», «продолжай/продолжи/играй», «дальше», «назад») и автоматический приоритет между AirPlay и Яндекс Музыкой:
+  - при «Алиса, продолжай» (когда активен AirPlay) возобновляется AirPlay, а параллельный запуск плеера Алисы гасится через `/system/bin/media dispatch pause`;
+  - при явном «Алиса, включи …» AirPlay ставится на паузу и управление переходит к Алисе (обычные TTS-ответы Алисы `[voice ...]` AirPlay не прерывают);
+  - при запуске звука по AirPlay поверх музыки Алисы (с детектором реального PCM-сигнала поверх тишины CoreAudio) плеер Алисы автоматически ставится на паузу.
 
 Приёмник и декодер собираются в статический бинарный файл с **CGO_ENABLED=0**.
 Для вывода используется встроенный минимальный проигрыватель `station-pcm`, который вызывает
@@ -57,18 +66,19 @@ Opus в этом AAC-транспорте не используется и не 
 Станции 2. Ограничения и текущие результаты описаны в [заметках о проверке](docs/validation.md).
 
 Локальные голосовые команды включены по умолчанию через IPC `127.0.0.1:9875`.
-Для отключения передайте `-alice-ipc ""`.
+Для отключения передайте `-alice-ipc ""`. На Android-станциях (где нет локального
+TCP IPC на `9875`) используйте `-alice-logcat -alice-ipc ""`.
 
 ## Использование как зависимости Go
 
 Корень модуля теперь является импортируемой библиотекой. Автономная команда находится в
 cmd/station-airplay.
 
-    go get github.com/skrashevich/station-airplay
+    go get github.com/vasyza/yandex-station-airplay
 
 Создайте один Receiver на всё время жизни приложения:
 
-    import airplay "github.com/skrashevich/station-airplay"
+    import airplay "github.com/vasyza/yandex-station-airplay"
 
     receiver, err := airplay.New(airplay.Config{
         Name:    "My Station AirPlay",
@@ -202,9 +212,29 @@ sh scripts/install.sh --uninstall --purge
 ./station-airplay -help
 ```
 
-Среди параметров: `-interface`, `-listen`, `-aplay`, `-device`, `-volume` (дБ) и
-`-output-delay` (длительность, по умолчанию 160ms). Интерфейс выбирается автоматически, если
-не указан явно. Обычное устройство — `default`; выбор `hw:*` обходит микширование производителя.
+Среди параметров: `-interface`, `-listen`, `-aplay`, `-device`, `-volume` (дБ),
+`-output-delay` (длительность, по умолчанию 160ms), `-realtime-buffer` (опциональный буфер
+низкой задержки для realtime UDP, `0` = стандарт AirPlay 2), `-android-volume` (двусторонняя
+синхронизация громкости с Android `STREAM_MUSIC`) и `-alice-logcat` (голосовые команды и
+арбитраж воспроизведения через `quark-native` logcat на Android).
+
+Пример запуска на Яндекс Станции Макс (Android 9 ARM64):
+
+```sh
+nice -n -10 ./station-airplay \
+  -name 'Yandex Station Max' \
+  -interface wlan0 \
+  -listen :7000 \
+  -data-dir /data/local/tmp/ya-airplay/data \
+  -device default \
+  -output-delay 180ms \
+  -realtime-buffer 200ms \
+  -android-volume \
+  -alice-logcat \
+  -alice-ipc ""
+```
+
+Интерфейс выбирается автоматически, если не указан явно. Обычное устройство — `default`; выбор `hw:*` обходит микширование производителя.
 Никогда не удаляйте постоянный каталог данных из-за смены отображаемого имени.
 
 ## Сборка и тестирование
@@ -243,7 +273,7 @@ CGO_ENABLED=0 go run ./cmd/airplay-probe -address RECEIVER_IP:7000 \
 и не открывает аудио:
 
 ```sh
-go run github.com/skrashevich/station-airplay/cmd/station-pcm-package \
+go run github.com/vasyza/yandex-station-airplay/cmd/station-pcm-package \
   -arch arm64 -binary /path/to/receiver -output /path/to/bundled-receiver
 ```
 

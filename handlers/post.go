@@ -1,7 +1,7 @@
 // Adapted from ibiscum/goplay2; modifications Copyright 2026 Station AirPlay contributors.
 package handlers
 
-import "github.com/skrashevich/station-airplay/rtsp"
+import "github.com/vasyza/yandex-station-airplay/rtsp"
 
 func (r *Rstp) OnPostWeb(conn *rtsp.Conn, req *rtsp.Request) (*rtsp.Response, error) {
 
