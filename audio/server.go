@@ -336,7 +336,11 @@ func (s *Server) play() {
 			}
 			continue
 		}
-		until := anchor.Sub(now) + time.Duration(int64(int32(f.Timestamp-anchorRTP)))*time.Second/time.Duration(s.rate) - s.player.OutputDelay
+		delay := s.player.OutputDelay
+		if s.realtime != nil && s.player.RealtimeBuffer > 0 {
+			delay = 0
+		}
+		until := anchor.Sub(now) + time.Duration(int64(int32(f.Timestamp-anchorRTP)))*time.Second/time.Duration(s.rate) - delay
 		if until > 0 {
 			if until > time.Second && time.Now().After(nextTimingLog) {
 				s.player.Logf("audio timing wait=%v queued=%d frame=%d anchor=%d anchor_sec=%d clock_sec=%d", until.Truncate(time.Millisecond), s.buffer.Len(), f.Timestamp, anchorRTP, anchor.Unix(), now.Unix())
@@ -414,9 +418,13 @@ func (s *Server) play() {
 			}
 		}
 		gain := s.player.Gain()
-		for i := 0; i < len(pcm); i += 2 {
-			v := int16(binary.LittleEndian.Uint16(pcm[i:]))
-			binary.LittleEndian.PutUint16(pcm[i:], uint16(int16(math.Round(float64(v)*gain))))
+		if gain == 0 {
+			clear(pcm)
+		} else if gain != 1 {
+			for i := 0; i < len(pcm); i += 2 {
+				v := int16(binary.LittleEndian.Uint16(pcm[i:]))
+				binary.LittleEndian.PutUint16(pcm[i:], uint16(int16(math.Round(float64(v)*gain))))
+			}
 		}
 		_, err = output.Write(pcm)
 		s.mu.Lock()

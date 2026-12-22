@@ -16,7 +16,7 @@ import (
 	"golang.org/x/sys/unix"
 )
 
-const slBuffers = 3
+const slBuffers = 4
 const slBufferSize = 4096
 
 type slQueueState struct{ Count, Index uint32 }

@@ -428,6 +428,36 @@ func TestRealtimeFlushAllRetainsHighBitTimelineFloor(t *testing.T) {
 	s.realtime = nil
 }
 
+func TestRealtimePeriodicSyncDoesNotTrimQueuedFramesWhilePlaying(t *testing.T) {
+	p := NewPlayer(t.Context(), ptp.NewVirtualClock(0), codec.OutputOptions{})
+	s := NewServer(p)
+	defer s.Close()
+	s.realtime = &realtimeState{}
+	s.buffer = NewBuffer(8)
+	s.enqueueRealtime(&PCMFrame{TcpPacket: TcpPacket{SequenceNumber: 1, Timestamp: 1000}})
+	s.enqueueRealtime(&PCMFrame{TcpPacket: TcpPacket{SequenceNumber: 2, Timestamp: 1352}})
+	s.applyRealtimeSync(1000, p.Clock.Now(), 0)
+	if s.buffer.Len() != 2 {
+		t.Fatalf("initial sync trimmed valid frames: len=%d", s.buffer.Len())
+	}
+	// A periodic sync advancing anchorRTP while already playing must not discard unplayed frames.
+	s.applyRealtimeSync(1500, p.Clock.Now(), 0)
+	if s.buffer.Len() != 2 {
+		t.Fatalf("periodic sync discarded unplayed frames: len=%d", s.buffer.Len())
+	}
+	s.realtime = nil
+}
+
+func TestRealtimeSyncFullExposesCurrentTimestamp(t *testing.T) {
+	anchor, current, network, clock, err := parseRealtimeSyncFull(syncPacket(22050, 1234567890, 0x12345678))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if anchor != 11025 || current != 22050+77175 || !network.Equal(time.Unix(1, 234567890)) || clock != 0x12345678 {
+		t.Fatalf("anchor=%d current=%d network=%s clock=%x", anchor, current, network, clock)
+	}
+}
+
 func TestRealtimeFlushAllWithoutKnownTimestampDoesNotInventFloor(t *testing.T) {
 	p := NewPlayer(t.Context(), ptp.NewVirtualClock(0), codec.OutputOptions{})
 	s := NewServer(p)

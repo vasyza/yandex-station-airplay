@@ -122,20 +122,25 @@ func parseRealtimeFrame(aead cipher.AEAD, raw []byte) (*PCMFrame, error) {
 }
 
 func parseRealtimeSync(raw []byte) (uint32, time.Time, uint64, error) {
+	anchor, _, network, clock, err := parseRealtimeSyncFull(raw)
+	return anchor, network, clock, err
+}
+
+func parseRealtimeSyncFull(raw []byte) (uint32, uint32, time.Time, uint64, error) {
 	if len(raw) != 28 || raw[0]>>6 != 2 || raw[1] != 0xd7 {
-		return 0, time.Time{}, 0, fmt.Errorf("invalid realtime sync header/length")
+		return 0, 0, time.Time{}, 0, fmt.Errorf("invalid realtime sync header/length")
 	}
 	ns := binary.BigEndian.Uint64(raw[8:16])
 	if ns > math.MaxInt64 {
-		return 0, time.Time{}, 0, fmt.Errorf("invalid realtime sync timestamp")
+		return 0, 0, time.Time{}, 0, fmt.Errorf("invalid realtime sync timestamp")
 	}
 	rtp := binary.BigEndian.Uint32(raw[4:8])
 	current := binary.BigEndian.Uint32(raw[16:20])
 	// A sync describes the same short realtime window, modulo the RTP clock.
 	if delta := int32(current - rtp); delta < 0 || delta > 44100*5 {
-		return 0, time.Time{}, 0, fmt.Errorf("invalid realtime sync latency")
+		return 0, 0, time.Time{}, 0, fmt.Errorf("invalid realtime sync latency")
 	}
-	return rtp - realtimeAnchorOffset, time.Unix(0, int64(ns)), binary.BigEndian.Uint64(raw[20:28]), nil
+	return rtp - realtimeAnchorOffset, current, time.Unix(0, int64(ns)), binary.BigEndian.Uint64(raw[20:28]), nil
 }
 
 func (s *Server) receiveRealtime(conn *net.UDPConn, control bool) {
@@ -155,10 +160,16 @@ func (s *Server) receiveRealtime(conn *net.UDPConn, control bool) {
 		raw := buffer[:n]
 		if control {
 			if n >= 2 && raw[1] == 0xd7 {
-				rtp, network, clock, err := parseRealtimeSync(raw)
+				rtp, current, network, clock, err := parseRealtimeSyncFull(raw)
 				if err != nil {
 					s.logRealtimeError(err)
 					continue
+				}
+				if buf := s.player.RealtimeBuffer; buf > 0 {
+					lead := uint32(int64(buf) * int64(s.rate) / int64(time.Second))
+					if int32(current-rtp) > int32(lead) {
+						rtp = current - lead
+					}
 				}
 				s.mu.Lock()
 				state.remoteControl = &net.UDPAddr{IP: append(net.IP(nil), peer.IP...), Port: peer.Port}
@@ -198,7 +209,7 @@ func (s *Server) logRealtimeError(err error) {
 func (s *Server) enqueueRealtime(f *PCMFrame) bool {
 	s.mu.Lock()
 	state := s.realtime
-	if state == nil || s.ctx.Err() != nil || (state.haveFloor && int32(f.Timestamp-state.floor) <= 0) || (s.haveAnchor && int32(f.Timestamp-s.anchorRTP) < 0) {
+	if state == nil || s.ctx.Err() != nil || (state.haveFloor && int32(f.Timestamp-state.floor) <= 0) || (!s.playing && s.haveAnchor && int32(f.Timestamp-s.anchorRTP) < 0) {
 		s.mu.Unlock()
 		return false
 	}
@@ -268,7 +279,12 @@ func (s *Server) applyRealtimeSync(rtp uint32, network time.Time, timeline uint6
 	s.anchorClockID = timeline
 	s.haveAnchor = true
 	s.playing = true
-	s.buffer.TrimBefore(rtp)
+	if starting {
+		s.buffer.TrimBefore(rtp)
+	} else {
+		// Periodic syncs refine the clock mapping without discarding near-live queued frames.
+		s.buffer.TrimBefore(rtp - uint32(s.rate*2))
+	}
 	s.mu.Unlock()
 	if starting {
 		s.player.Logf("realtime audio anchor rtp=%d seconds=%d", rtp, network.Unix())

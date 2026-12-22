@@ -41,6 +41,7 @@ type Server struct {
 	haveCandidate         bool
 	candidateOffset       time.Duration
 	grandmasterChangedAt  time.Time
+	highDelayStreak       int
 }
 
 func Listen(clock *VirtualClock, ip net.IP, identity uint64) (*Server, error) {
@@ -144,6 +145,15 @@ func (s *Server) processPacket(p serverMsg) {
 			if s.hasTiming && !s.transitioning && (result.Offset > 5*time.Second || result.Offset < -5*time.Second) {
 				return
 			}
+			// Reject isolated Wi-Fi delay spikes so a single delayed packet does not
+			// jump the virtual playout clock and starve the audio buffer.
+			if s.hasTiming && !s.transitioning && result.Delay > 25*time.Millisecond {
+				s.highDelayStreak++
+				if s.highDelayStreak < 4 {
+					return
+				}
+			}
+			s.highDelayStreak = 0
 			// After a GM change, a complete exchange from the old epoch may still
 			// arrive. Require two consistent samples before publishing the mapping.
 			if s.transitioning {
@@ -289,6 +299,7 @@ func (s *Server) Bind(owner any, peers []net.IP) {
 	s.hasTiming = false
 	s.transitioning = false
 	s.haveCandidate = false
+	s.highDelayStreak = 0
 	if s.clock != nil {
 		s.clock.resetTimelines()
 	}

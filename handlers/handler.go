@@ -38,6 +38,7 @@ func NewRstpHandler(server *homekit.Server, accessory *homekit.Accessory, p *aud
 	if logger == nil {
 		logger = log.Default()
 	}
+	p.SyncHardwareVolume()
 	return &Rstp{server: server, accessory: accessory, logger: logger, streams: make(map[string]*audio.Server), pairing: pairing.NewController(server.Database), player: p, volume: p.Volume()}, nil
 }
 func (r *Rstp) OnConnOpen(c *rtsp.Conn) {

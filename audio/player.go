@@ -15,18 +15,20 @@ import (
 )
 
 type Player struct {
-	Logger      *log.Logger
-	Context     context.Context
-	Output      codec.OutputOptions
-	Clock       *ptp.VirtualClock
-	OutputDelay time.Duration
-	BindIP      string
-	Timing      *ptp.Server
-	mu          sync.Mutex
-	owner       *Server
-	claimID     uint64
-	gain        atomic.Uint64
-	volume      atomic.Uint64
+	Logger         *log.Logger
+	Context        context.Context
+	Output         codec.OutputOptions
+	Clock          *ptp.VirtualClock
+	OutputDelay    time.Duration
+	RealtimeBuffer time.Duration
+	BindIP         string
+	Timing         *ptp.Server
+	mu             sync.Mutex
+	owner          *Server
+	claimID        uint64
+	gain           atomic.Uint64
+	volume         atomic.Uint64
+	hwVolume       *androidVolumeController
 }
 
 func NewPlayer(ctx context.Context, clock *ptp.VirtualClock, opts codec.OutputOptions) *Player {
@@ -59,7 +61,47 @@ func (p *Player) release(s *Server) {
 		p.owner = nil
 	}
 }
+func (p *Player) storeHardwareVolume(db float64, audible bool) {
+	p.volume.Store(math.Float64bits(db))
+	gain := 0.0
+	if audible {
+		gain = 1.0
+	}
+	p.gain.Store(math.Float64bits(gain))
+}
+
+// EnableAndroidHardwareVolume opts into bidirectional synchronization with
+// Android AudioService STREAM_MUSIC when running on an Android device.
+func (p *Player) EnableAndroidHardwareVolume() bool {
+	p.mu.Lock()
+	if p.hwVolume == nil {
+		p.hwVolume = newAndroidVolumeController(p)
+	}
+	hw := p.hwVolume
+	p.mu.Unlock()
+	return hw != nil
+}
+
+func (p *Player) SyncHardwareVolume() bool {
+	p.mu.Lock()
+	hw := p.hwVolume
+	p.mu.Unlock()
+	if hw == nil {
+		return false
+	}
+	return hw.syncFromHardware(p)
+}
+
 func (p *Player) SetVolume(db float64) {
+	p.mu.Lock()
+	hw := p.hwVolume
+	p.mu.Unlock()
+	if hw != nil {
+		idx := dbToAndroidVolume(db)
+		p.storeHardwareVolume(db, idx > 0)
+		hw.scheduleSet(idx)
+		return
+	}
 	p.volume.Store(math.Float64bits(db))
 	p.gain.Store(math.Float64bits(codec.LinearVolume(db)))
 }
@@ -95,11 +137,20 @@ func (p *Player) PlaybackState() (connected, playing bool) {
 
 func (p *Player) SetVolumeFor(s *Server, db float64) bool {
 	p.mu.Lock()
-	defer p.mu.Unlock()
 	if p.owner != s {
+		p.mu.Unlock()
 		return false
 	}
-	p.SetVolume(db)
+	hw := p.hwVolume
+	p.mu.Unlock()
+	if hw != nil {
+		idx := dbToAndroidVolume(db)
+		p.storeHardwareVolume(db, idx > 0)
+		hw.scheduleSet(idx)
+		return true
+	}
+	p.volume.Store(math.Float64bits(db))
+	p.gain.Store(math.Float64bits(codec.LinearVolume(db)))
 	return true
 }
 func (p *Player) SetTimingPeers(s *Server, peers []net.IP, id uint64) {

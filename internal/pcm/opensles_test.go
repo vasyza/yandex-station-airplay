@@ -16,7 +16,7 @@ import (
 
 func queueFixture(t *testing.T) (*openSLDevice, *uint32, *[][]byte) {
 	t.Helper()
-	memory, err := unix.Mmap(-1, 0, 3*4096, unix.PROT_READ|unix.PROT_WRITE, unix.MAP_PRIVATE|unix.MAP_ANON)
+	memory, err := unix.Mmap(-1, 0, slBuffers*slBufferSize, unix.PROT_READ|unix.PROT_WRITE, unix.MAP_PRIVATE|unix.MAP_ANON)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -35,25 +35,27 @@ func queueFixture(t *testing.T) (*openSLDevice, *uint32, *[][]byte) {
 // Reusing a queued buffer or returning a byte count instead of frames corrupts audio.
 func TestOpenSLQueueRetainsPCMAndWaitsForFreeSlots(t *testing.T) {
 	d, count, received := queueFixture(t)
-	for _, value := range []byte{1, 2, 3} {
-		input := bytes.Repeat([]byte{value}, 4096)
-		if written := d.write(input); written != 1024 {
+	for i := range slBuffers {
+		value := byte(i + 1)
+		input := bytes.Repeat([]byte{value}, slBufferSize)
+		if written := d.write(input); written != slBufferSize/4 {
 			t.Fatalf("frame count=%d", written)
 		}
 		clear(input)
 	}
-	if written := d.write(bytes.Repeat([]byte{4}, 4096)); written != -int(syscall.EAGAIN) || len(*received) != 3 {
+	if written := d.write(bytes.Repeat([]byte{99}, slBufferSize)); written != -int(syscall.EAGAIN) || len(*received) != slBuffers {
 		t.Fatalf("full queue was overwritten: written=%d", written)
 	}
-	for i, value := range []byte{1, 2, 3} {
+	for i := range slBuffers {
+		value := byte(i + 1)
 		queued := (*received)[i]
 		if len(queued) != slBufferSize || &queued[0] != &d.memory[i*slBufferSize] ||
 			!bytes.Equal(queued, bytes.Repeat([]byte{value}, slBufferSize)) {
 			t.Fatal("native queue did not retain its PCM buffer")
 		}
 	}
-	*count = 2
-	if written := d.write([]byte{4, 3, 2, 1}); written != 1 || !bytes.Equal((*received)[3], []byte{4, 3, 2, 1}) {
+	*count = slBuffers - 1
+	if written := d.write([]byte{4, 3, 2, 1}); written != 1 || !bytes.Equal((*received)[slBuffers], []byte{4, 3, 2, 1}) {
 		t.Fatalf("released slot not reused with exact tail: written=%d", written)
 	}
 }
@@ -95,14 +97,14 @@ func TestOpenSLDropStopsBeforeClearing(t *testing.T) {
 
 func TestOpenSLReportsNativeFailureAndCancellation(t *testing.T) {
 	d, count, _ := queueFixture(t)
-	*count = 4
+	*count = slBuffers + 1
 	if code := d.write([]byte{1, 2, 3, 4}); code != -int(syscall.EIO) || d.err(code) == nil {
 		t.Fatal("impossible native queue count accepted")
 	}
 	d, count, _ = queueFixture(t)
 	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
-	d.state = func(state *slQueueState) uint32 { state.Count = 3; cancel(); return 0 }
+	d.state = func(state *slQueueState) uint32 { state.Count = slBuffers; cancel(); return 0 }
 	if err := transfer(ctx, bytes.NewReader([]byte{1, 2, 3, 4}), d); !errors.Is(err, context.Canceled) {
 		t.Fatalf("cancellation=%v", err)
 	}

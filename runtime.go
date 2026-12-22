@@ -140,8 +140,12 @@ func openService(ctx context.Context, cfg settings) (_ service, failure error) {
 	s.timing.Logger = cfg.logger
 	s.player = audio.NewPlayer(ctx, clock, codec.OutputOptions{Command: env.Aplay, Device: cfg.device, Env: env.outputEnv})
 	s.player.Logger = cfg.logger
-	s.player.BindIP, s.player.Timing, s.player.OutputDelay = env.IP, s.timing, cfg.delay
-	s.player.SetVolume(cfg.volume)
+	s.player.BindIP, s.player.Timing, s.player.OutputDelay, s.player.RealtimeBuffer = env.IP, s.timing, cfg.delay, cfg.realtimeBuffer
+	if cfg.androidVolume && s.player.EnableAndroidHardwareVolume() && s.player.SyncHardwareVolume() {
+		// Keep the speaker's current hardware STREAM_MUSIC volume on startup.
+	} else {
+		s.player.SetVolume(cfg.volume)
+	}
 	actualPort := s.control.Addr().(*net.TCPAddr).Port
 	s.mdns, err = zeroconf.Register(cfg.name, "_airplay._tcp", "local.", actualPort, s.accessory.ToRecords(), []net.Interface{iface})
 	if err != nil {

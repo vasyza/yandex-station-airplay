@@ -19,7 +19,9 @@ import (
 type Config struct {
 	Name, Interface, ListenAddress, DataDir, Aplay, Device string
 	OutputDelay                                            *time.Duration
+	RealtimeBuffer                                         *time.Duration
 	InitialVolumeDB                                        *float64
+	AndroidHardwareVolume                                  bool
 	Logger                                                 *log.Logger
 }
 
@@ -27,7 +29,9 @@ type settings struct {
 	name, iface, listen, state, aplay, device string
 	ownedOutput                               bool
 	delay                                     time.Duration
+	realtimeBuffer                            time.Duration
 	volume                                    float64
+	androidVolume                             bool
 	logger                                    *log.Logger
 }
 
@@ -51,6 +55,10 @@ func normalize(c Config) (settings, error) {
 	if c.OutputDelay != nil {
 		s.delay = *c.OutputDelay
 	}
+	if c.RealtimeBuffer != nil {
+		s.realtimeBuffer = *c.RealtimeBuffer
+	}
+	s.androidVolume = c.AndroidHardwareVolume
 	if c.InitialVolumeDB != nil {
 		s.volume = *c.InitialVolumeDB
 	}
@@ -68,6 +76,9 @@ func normalize(c Config) (settings, error) {
 	}
 	if s.delay < 0 || s.delay > 5*time.Second {
 		return s, fmt.Errorf("AirPlay output delay must be between 0 and 5s")
+	}
+	if s.realtimeBuffer < 0 || s.realtimeBuffer > 5*time.Second {
+		return s, fmt.Errorf("AirPlay realtime buffer must be between 0 and 5s")
 	}
 	if _, _, err := net.SplitHostPort(s.listen); err != nil {
 		return s, fmt.Errorf("AirPlay listen address: %w", err)

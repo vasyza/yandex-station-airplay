@@ -69,6 +69,7 @@ func OpenOutput(ctx context.Context, opts OutputOptions) (*Output, error) {
 		cancel()
 		return nil, err
 	}
+	tuneOutputPipe(o.input)
 	if err = cmd.Start(); err != nil {
 		o.input.Close()
 		cancel()
