@@ -167,7 +167,8 @@ func (s *protocolService) Status() Status {
 	connected, playing := s.player.PlaybackState()
 	paused := s.pausedSender()
 	connected = connected || paused != nil
-	return Status{Name: s.settings.name, Address: s.control.Addr().String(), Connected: connected, Playing: playing, VolumeDB: s.player.Volume()}
+	audible := playing && s.player.Audible(250*time.Millisecond)
+	return Status{Name: s.settings.name, Address: s.control.Addr().String(), Connected: connected, Playing: playing, Audible: audible, VolumeDB: s.player.Volume()}
 }
 
 func (s *protocolService) Serve(ctx context.Context) error {

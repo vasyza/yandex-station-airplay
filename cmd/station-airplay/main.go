@@ -34,6 +34,7 @@ func main() {
 	showVersion := flag.Bool("version", false, "Print build version")
 	voiceAddress := flag.String("alice-ipc", "127.0.0.1:9875", "Local Alice IPC address; empty disables voice media commands")
 	voiceCancel := flag.String("alice-cancel", "dialog", "Experimental cancellation: dialog or clear (dialog and queue)")
+	voiceLogcat := flag.Bool("alice-logcat", false, "Watch Android quark-native logcat for Alice voice media commands")
 	flag.Parse()
 	if *showVersion {
 		fmt.Printf("station-airplay %s (pure Go receiver, bundled PCM output)\n", version)
@@ -41,13 +42,13 @@ func main() {
 	}
 	ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer cancel()
-	if err := run(ctx, cfg, *check, *voiceAddress, *voiceCancel); err != nil {
+	if err := run(ctx, cfg, *check, *voiceAddress, *voiceCancel, *voiceLogcat); err != nil {
 		log.Print(err)
 		os.Exit(1)
 	}
 }
 
-func run(ctx context.Context, cfg airplay.Config, check bool, voiceAddress, voiceCancel string) error {
+func run(ctx context.Context, cfg airplay.Config, check bool, voiceAddress, voiceCancel string, voiceLogcat bool) error {
 	method := 1
 	switch voiceCancel {
 	case "dialog":
@@ -86,12 +87,27 @@ func run(ctx context.Context, cfg airplay.Config, check bool, voiceAddress, voic
 			voiceDone <- err
 			cancel()
 		}()
+	}
+	logcatDone := make(chan error, 1)
+	if !voiceLogcat {
+		logcatDone <- nil
+	} else {
+		go func() {
+			err := aliceipc.RunLogcat(ctx, aliceipc.LogcatConfig{Logger: log.Default()}, func() (connected, audible bool) {
+				status := receiver.Status()
+				running := status.State == airplay.StateRunning
+				return running && status.Connected, running && status.Audible
+			}, receiver.Control)
+			logcatDone <- err
+		}()
+	}
+	if voiceAddress != "" || voiceLogcat {
 		go logPlayback(ctx, receiver)
 	}
 	// Wait with an independent context: SIGTERM must complete cleanup before exit.
 	err = receiver.Wait(context.Background())
 	cancel()
-	return errors.Join(err, <-voiceDone)
+	return errors.Join(err, <-voiceDone, <-logcatDone)
 }
 
 // Prototype diagnostics record playback transitions, never recognized speech.
@@ -101,8 +117,8 @@ func logPlayback(ctx context.Context, receiver *airplay.Receiver) {
 	var previous airplay.Status
 	for {
 		status := receiver.Status()
-		if status.State != previous.State || status.Connected != previous.Connected || status.Playing != previous.Playing {
-			log.Printf("alice_airplay_state state=%s connected=%t playing=%t", status.State, status.Connected, status.Playing)
+		if status.State != previous.State || status.Connected != previous.Connected || status.Playing != previous.Playing || status.Audible != previous.Audible {
+			log.Printf("alice_airplay_state state=%s connected=%t playing=%t audible=%t", status.State, status.Connected, status.Playing, status.Audible)
 			previous = status
 		}
 		select {

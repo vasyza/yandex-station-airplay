@@ -28,6 +28,7 @@ type Player struct {
 	claimID        uint64
 	gain           atomic.Uint64
 	volume         atomic.Uint64
+	lastAudible    atomic.Int64
 	hwVolume       *androidVolumeController
 }
 
@@ -59,7 +60,27 @@ func (p *Player) release(s *Server) {
 			p.Timing.Clear(s)
 		}
 		p.owner = nil
+		p.lastAudible.Store(0)
 	}
+}
+
+func (p *Player) markAudible(now time.Time) {
+	p.lastAudible.Store(now.UnixNano())
+}
+
+func (p *Player) clearAudible() {
+	p.lastAudible.Store(0)
+}
+
+// Audible reports whether non-silent PCM audio was decoded within window.
+// CoreAudio system AirPlay keeps streaming all-zero frames while paused, so
+// transport-level Playing alone cannot distinguish pause from active music.
+func (p *Player) Audible(window time.Duration) bool {
+	ns := p.lastAudible.Load()
+	if ns == 0 {
+		return false
+	}
+	return time.Since(time.Unix(0, ns)) <= window
 }
 func (p *Player) storeHardwareVolume(db float64, audible bool) {
 	p.volume.Store(math.Float64bits(db))

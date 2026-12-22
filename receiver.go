@@ -25,10 +25,10 @@ var ErrControlUnsupported = errors.New("AirPlay control is unsupported by the ac
 
 // Status is a snapshot. Running means ready to accept a sender, not playing music.
 type Status struct {
-	State                State
-	Name, Address, Error string
-	Connected, Playing   bool
-	VolumeDB             float64
+	State                       State
+	Name, Address, Error        string
+	Connected, Playing, Audible bool
+	VolumeDB                    float64
 }
 
 // The lifecycle owns one protocol service and closes it before permitting reuse.

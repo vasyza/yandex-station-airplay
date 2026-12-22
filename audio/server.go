@@ -211,6 +211,7 @@ func (s *Server) SetRate0() {
 	old := s.output
 	s.output = nil
 	s.mu.Unlock()
+	s.player.clearAudible()
 	if old != nil {
 		old.Close()
 	}
@@ -225,6 +226,7 @@ func (s *Server) Flush(from, until uint64) {
 	s.output = nil
 	overflow := len(s.discarded) > 64
 	s.mu.Unlock()
+	s.player.clearAudible()
 	if old != nil {
 		old.Close()
 	}
@@ -410,6 +412,9 @@ func (s *Server) play() {
 		output := s.output
 		s.mu.Unlock()
 		packetSamples := len(pcm) / 4
+		if pcmAudible(pcm) {
+			s.player.markAudible(time.Now())
+		}
 		// Keep RTP time when a small UDP gap could not be retransmitted.
 		if s.realtime != nil && haveSeq {
 			gap := int32(f.Timestamp - (lastTimestamp + uint32(lastSamples)))
@@ -471,3 +476,14 @@ func (s *Server) Wait() {
 }
 
 func (s *Server) Context() context.Context { return s.ctx }
+
+func pcmAudible(pcm []byte) bool {
+	// Peak >= 32 (~-60 dBFS) distinguishes active audio from CoreAudio idle silence/dither.
+	for i := 0; i+1 < len(pcm); i += 2 {
+		v := int16(binary.LittleEndian.Uint16(pcm[i:]))
+		if v >= 32 || v <= -32 {
+			return true
+		}
+	}
+	return false
+}
